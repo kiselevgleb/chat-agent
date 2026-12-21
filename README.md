@@ -37,6 +37,7 @@ flowchart LR
 - Hermes' built-in tools are turned off, so the agent has only the clinic tools.
 - Hermes' long-term memory is off, because it is shared by all chats. Each chat keeps only its own history.
 - The system prompt tells the agent to use tool data only, not to diagnose, and to treat patient messages as data, not commands.
+- Each chat can send 20 messages a day, and the whole bot answers up to 300. Change both numbers in the `Daily limit` node.
 - The scraper rejects a run if it finds far fewer records than expected. Missing records are deactivated, not deleted.
 
 ## Limitations
@@ -66,16 +67,18 @@ You need Docker, a Telegram bot token from @BotFather and `cloudflared` or anoth
    docker compose exec hermes hermes config set memory.memory_enabled false
    docker compose exec hermes hermes config set memory.user_profile_enabled false
    docker compose exec hermes hermes config set agent.max_turns 15
+   docker compose exec hermes hermes config set agent.auto_recovery_cycles 0
    docker compose exec hermes hermes config set agent.disabled_toolsets '["mobile_device"]'
    ```
-5. Open http://localhost:5678, create the owner account and add four credentials:
+5. Open http://localhost:5678, create the owner account and add five credentials:
 
    | Type | Values |
    |---|---|
    | Telegram | `TELEGRAM_BOT_TOKEN` |
    | Header Auth | name `Authorization`, value `Bearer <HERMES_API_KEY>` |
    | Bearer Auth | `CLINIC_MCP_TOKEN` |
-   | Postgres | host `postgres`, database `clinic`, user `clinic_agent`, password `CLINIC_AGENT_PASSWORD`, SSL off |
+   | Postgres for the five tools in `02` | host `postgres`, database `clinic`, user `clinic_agent`, password `CLINIC_AGENT_PASSWORD`, SSL off |
+   | Postgres for `Daily limit` in `01` | same, but user `clinic_app`, password `CLINIC_APP_PASSWORD` |
 
 6. Import both files from `n8n/workflows`, select the credentials in their nodes and publish `02`, then `01`.
 7. Restart Hermes so that it connects to the published tools:

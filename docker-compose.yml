@@ -1,6 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: clinic
       POSTGRES_USER: ${PG_USER}
@@ -19,6 +20,7 @@ services:
 
   n8n:
     image: docker.n8n.io/n8nio/n8n:3.6.8
+    restart: unless-stopped
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
@@ -39,6 +41,7 @@ services:
 
   hermes:
     image: nousresearch/hermes-agent:latest
+    restart: unless-stopped
     command: gateway run
     environment:
       API_SERVER_ENABLED: "true"
@@ -50,6 +53,7 @@ services:
 
   scraper:
     build: ./scraper
+    restart: unless-stopped
     environment:
       SITE_ADAPTER: ${SCRAPER_SITE:-example}
       DATABASE_URL: postgres://clinic_scraper:${CLINIC_SCRAPER_PASSWORD}@postgres:5432/${SCRAPER_DB:-clinic}
