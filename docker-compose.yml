@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: clinic
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      CLINIC_APP_PASSWORD: ${CLINIC_APP_PASSWORD}
+      CLINIC_SCRAPER_PASSWORD: ${CLINIC_SCRAPER_PASSWORD}
+      CLINIC_AGENT_PASSWORD: ${CLINIC_AGENT_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d
+    ports: ["127.0.0.1:${PG_PORT:-5432}:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 10
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.6.8
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: clinic
+      DB_POSTGRESDB_SCHEMA: n8n
+      DB_POSTGRESDB_USER: ${PG_USER}
+      DB_POSTGRESDB_PASSWORD: ${PG_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      WEBHOOK_URL: ${PUBLIC_URL}
+      GENERIC_TIMEZONE: Europe/Moscow
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows
+    ports: ["127.0.0.1:${N8N_PORT:-5678}:5678"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  hermes:
+    image: nousresearch/hermes-agent:latest
+    command: gateway run
+    environment:
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: 0.0.0.0
+      API_SERVER_KEY: ${HERMES_API_KEY}
+      CLINIC_MCP_TOKEN: ${CLINIC_MCP_TOKEN}
+    volumes:
+      - hermes_data:/opt/data
+
+  scraper:
+    build: ./scraper
+    environment:
+      SITE_ADAPTER: ${SCRAPER_SITE:-example}
+      DATABASE_URL: postgres://clinic_scraper:${CLINIC_SCRAPER_PASSWORD}@postgres:5432/${SCRAPER_DB:-clinic}
+      SCRAPER_TOKEN: ${SCRAPER_TOKEN}
+      SCRAPE_AT: "06:00"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      ADMIN_CHAT_ID: ${ADMIN_CHAT_ID}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  n8n_data:
+  hermes_data:
