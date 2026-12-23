@@ -1,0 +1,136 @@
+{
+  "id": "clinicWeeklyRep1",
+  "name": "03 Weekly report",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "r1",
+      "name": "Every Monday 12:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 12,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "r2",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "chat_id",
+              "type": "string",
+              "value": ""
+            },
+            {
+              "id": "s2",
+              "name": "bot_name",
+              "type": "string",
+              "value": "Clinic bot"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "r3",
+      "name": "Weekly stats",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH w AS (SELECT * FROM clinic.message_log WHERE created_at >= now() - interval '7 days'),\nprev AS (SELECT count(*) AS messages, count(DISTINCT chat_id) AS users FROM clinic.message_log\n         WHERE created_at >= now() - interval '14 days' AND created_at < now() - interval '7 days'),\nnewc AS (SELECT chat_id FROM clinic.message_log GROUP BY chat_id HAVING min(created_at) >= now() - interval '7 days'),\nmiss AS (SELECT question, created_at FROM clinic.unanswered WHERE created_at >= now() - interval '7 days')\nSELECT (SELECT count(DISTINCT chat_id) FROM w) AS users,\n       (SELECT count(*) FROM newc) AS new_users,\n       (SELECT count(*) FROM w) AS messages,\n       (SELECT count(*) FROM w WHERE channel = 'voice') AS voice,\n       (SELECT count(*) FROM w WHERE outcome = 'error') AS errors,\n       (SELECT count(*) FROM w WHERE outcome = 'limit') AS limited,\n       (SELECT round(avg(response_ms) / 1000.0, 1) FROM w WHERE outcome = 'ok') AS avg_reply_s,\n       prev.users AS prev_users, prev.messages AS prev_messages,\n       (SELECT count(*) FROM miss) AS unanswered,\n       (SELECT coalesce(json_agg(q), '[]'::json) FROM\n          (SELECT left(question, 100) AS q FROM miss ORDER BY created_at DESC LIMIT 5) s) AS unanswered_list\nFROM prev",
+        "options": {}
+      }
+    },
+    {
+      "id": "r4",
+      "name": "Send report",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "parameters": {
+        "chatId": "={{ $('Settings').first().json.chat_id }}",
+        "text": "={{ (() => { const r = $json; const s = $('Settings').first().json; const e = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const list = (r.unanswered_list || []).map(q => '• ' + e(q)).join('\\n'); return '<b>' + e(s.bot_name) + ': last 7 days</b>\\n' + 'Users: ' + r.users + ' (new ' + r.new_users + ', week before ' + r.prev_users + ')\\n' + 'Messages: ' + r.messages + ' (voice ' + r.voice + ', week before ' + r.prev_messages + ')\\n' + 'Errors: ' + r.errors + ', hit the daily limit: ' + r.limited + '\\n' + 'Average reply: ' + (r.avg_reply_s ?? '-') + ' s\\n' + 'No information: ' + r.unanswered + (list ? '\\n' + list : ''); })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday 12:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Weekly stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekly stats": {
+      "main": [
+        [
+          {
+            "node": "Send report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

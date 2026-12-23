@@ -1,0 +1,15 @@
+# Read-only connection to the clinic database (role clinic_viewer).
+apiVersion: 1
+datasources:
+  - name: Clinic
+    uid: clinic
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: clinic_viewer
+    isDefault: true
+    jsonData:
+      database: ${GRAFANA_DB}
+      sslmode: disable
+      postgresVersion: 1600
+    secureJsonData:
+      password: ${CLINIC_VIEWER_PASSWORD}

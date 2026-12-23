@@ -1,0 +1,199 @@
+{
+  "uid": "clinic-bot",
+  "title": "Clinic bot",
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Summary",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(DISTINCT chat_id) AS \"Users\",\n  (SELECT count(*) FROM (SELECT chat_id FROM clinic.message_log GROUP BY chat_id\n     HAVING $__timeFilter(min(created_at))) n) AS \"New users\",\n  count(*) AS \"Messages\",\n  count(*) FILTER (WHERE channel = 'voice') AS \"Voice\",\n  count(*) FILTER (WHERE outcome = 'error') AS \"Errors\",\n  count(*) FILTER (WHERE outcome = 'limit') AS \"Hit limit\",\n  round(avg(response_ms) FILTER (WHERE outcome = 'ok') / 1000.0, 1) AS \"Avg reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Per day",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT date_trunc('day', created_at AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow' AS time,\n  count(*) AS \"Messages\", count(DISTINCT chat_id) AS \"Users\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Messages",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  chat_id AS \"Chat\", channel AS \"Channel\", question AS \"Question\", answer AS \"Answer\",\n  outcome AS \"Outcome\", round(response_ms / 1000.0, 1) AS \"Reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 500"
+        }
+      ],
+      "options": {
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "No information: what the database lacks",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  question AS \"Question\", answer AS \"Answer\"\nFROM clinic.unanswered WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 200"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "inspect": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Users",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT chat_id AS \"Chat\", max(coalesce('@' || username, '')) AS \"Username\", max(first_name) AS \"Name\",\n  max(language) AS \"Lang\", count(*) AS \"Messages\", min(created_at) AS \"First\", max(created_at) AS \"Last\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) GROUP BY chat_id ORDER BY \"Messages\" DESC"
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "clinic"
+  ]
+}

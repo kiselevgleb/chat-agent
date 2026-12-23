@@ -9,6 +9,7 @@ services:
       CLINIC_APP_PASSWORD: ${CLINIC_APP_PASSWORD}
       CLINIC_SCRAPER_PASSWORD: ${CLINIC_SCRAPER_PASSWORD}
       CLINIC_AGENT_PASSWORD: ${CLINIC_AGENT_PASSWORD}
+      CLINIC_VIEWER_PASSWORD: ${CLINIC_VIEWER_PASSWORD}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d
@@ -65,7 +66,29 @@ services:
       postgres:
         condition: service_healthy
 
+  grafana:
+    image: grafana/grafana-oss:12.0.0
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: Europe/Moscow
+      GRAFANA_DB: ${SCRAPER_DB:-clinic}
+      CLINIC_VIEWER_PASSWORD: ${CLINIC_VIEWER_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pg_data:
   n8n_data:
   hermes_data:
+  grafana_data:
