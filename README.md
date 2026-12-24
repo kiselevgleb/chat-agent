@@ -102,15 +102,22 @@ Do the same after changing the bot token in the n8n credential: Telegram keeps t
 
 Every message is written to `clinic.message_log`: time, Telegram user, text or voice transcript, the bot's answer, the outcome and the reply time. Rows are kept without a time limit. Phone numbers are masked only in what is sent to the model, not in the log.
 
-**Grafana** is at http://localhost:3000, user `admin`, password `GRAFANA_ADMIN_PASSWORD`. The `Clinic bot` dashboard shows a summary, messages per day, every message, questions the bot had no information for, and users. Grafana reads through the `clinic_viewer` role, which sees only the log.
+**Grafana** is at http://localhost:3000, user `admin`, password `GRAFANA_ADMIN_PASSWORD`. The `Clinic bot` dashboard shows a summary, messages per day, outcomes, topics, frequent words, activity by hour and weekday, every message, questions the bot had no information for, identical questions and users. Filters at the top (topic, outcome, channel, user, text search) apply to every panel; click a topic to see its messages. Grafana reads through the `clinic_viewer` role, which sees only the log.
+
+**Topics** come from keywords in `clinic.question_topics`: a message belongs to every topic whose word starts one of its words, and to `other` if none matches. Check `other` from time to time and add words for it:
+
+```bash
+docker compose exec -T postgres psql -U clinic -d clinic -c "INSERT INTO clinic.question_topics VALUES ('treatment', 'пародонт')"
+```
 
 **Weekly report**: workflow `03` sends a summary every Monday at 12:00 Moscow time. Put the target chat ID in its `Settings` node and publish it. To send it to a separate chat, create a Telegram group, add the bot and send `/start@<bot username>` in the group. The bot does not reply there, but the message appears in the log with the outcome `not_private`, and its `Chat` column is the group's ID.
 
-To add analytics to a database created before `13_analytics.sql`, add `CLINIC_VIEWER_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` to `.env`, then:
+To add analytics to a database created before `13_analytics.sql` and `14_topics.sql`, add `CLINIC_VIEWER_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` to `.env`, then:
 
 ```bash
 docker compose up -d postgres
 docker compose exec -T postgres psql -U clinic -d clinic -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/13_analytics.sql
+docker compose exec -T postgres psql -U clinic -d clinic -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/14_topics.sql
 docker compose up -d grafana
 ```
 

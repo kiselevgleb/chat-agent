@@ -3,12 +3,116 @@
   "title": "Clinic bot",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
     "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "topic",
+        "label": "Topic",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "clinic"
+        },
+        "query": "SELECT topic FROM clinic.question_topics UNION SELECT 'other'",
+        "definition": "SELECT topic FROM clinic.question_topics UNION SELECT 'other'",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "outcome",
+        "label": "Outcome",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "clinic"
+        },
+        "query": "SELECT DISTINCT outcome FROM clinic.message_log",
+        "definition": "SELECT DISTINCT outcome FROM clinic.message_log",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "channel",
+        "label": "Channel",
+        "type": "custom",
+        "query": "text,voice,other",
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": []
+      },
+      {
+        "name": "user",
+        "label": "User",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "clinic"
+        },
+        "query": "SELECT max(coalesce('@' || username, first_name, chat_id::text)) AS __text, chat_id::text AS __value FROM clinic.message_log GROUP BY chat_id ORDER BY 1",
+        "definition": "SELECT max(coalesce('@' || username, first_name, chat_id::text)) AS __text, chat_id::text AS __value FROM clinic.message_log GROUP BY chat_id ORDER BY 1",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 0
+      },
+      {
+        "name": "search",
+        "label": "Search",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
   },
   "panels": [
     {
@@ -35,7 +139,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT count(DISTINCT chat_id) AS \"Users\",\n  (SELECT count(*) FROM (SELECT chat_id FROM clinic.message_log GROUP BY chat_id\n     HAVING $__timeFilter(min(created_at))) n) AS \"New users\",\n  count(*) AS \"Messages\",\n  count(*) FILTER (WHERE channel = 'voice') AS \"Voice\",\n  count(*) FILTER (WHERE outcome = 'error') AS \"Errors\",\n  count(*) FILTER (WHERE outcome = 'limit') AS \"Hit limit\",\n  round(avg(response_ms) FILTER (WHERE outcome = 'ok') / 1000.0, 1) AS \"Avg reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)"
+          "rawSql": "SELECT count(DISTINCT chat_id) AS \"Users\",\n  (SELECT count(*) FROM (SELECT chat_id FROM clinic.message_log GROUP BY chat_id\n     HAVING $__timeFilter(min(created_at))) n) AS \"New users\",\n  count(*) AS \"Messages\",\n  count(*) FILTER (WHERE channel = 'voice') AS \"Voice\",\n  count(*) FILTER (WHERE outcome = 'ok' AND clinic.no_info(answer)) AS \"No information\",\n  count(*) FILTER (WHERE outcome = 'error') AS \"Errors\",\n  count(*) FILTER (WHERE outcome = 'limit') AS \"Hit limit\",\n  round(avg(response_ms) FILTER (WHERE outcome = 'ok') / 1000.0, 1) AS \"Avg reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%')"
         }
       ],
       "options": {
@@ -58,7 +162,7 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 24,
+        "w": 16,
         "h": 8
       },
       "datasource": {
@@ -75,7 +179,7 @@
           "format": "time_series",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT date_trunc('day', created_at AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow' AS time,\n  count(*) AS \"Messages\", count(DISTINCT chat_id) AS \"Users\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) GROUP BY 1 ORDER BY 1"
+          "rawSql": "SELECT date_trunc('day', created_at AT TIME ZONE 'Europe/Moscow') AT TIME ZONE 'Europe/Moscow' AS time,\n  count(*) AS \"Messages\", count(DISTINCT chat_id) AS \"Users\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY 1 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -91,11 +195,219 @@
     },
     {
       "id": 3,
+      "type": "piechart",
+      "title": "Outcomes",
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT outcome AS \"Outcome\", count(*) AS \"Messages\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "values": true,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Topics (click a topic to filter)",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT topic AS \"Topic\", count(*) AS \"Messages\", count(DISTINCT chat_id) AS \"Users\",\n  count(*) FILTER (WHERE no_info) AS \"No information\",\n  round(100.0 * count(*) FILTER (WHERE no_info) / count(*)) AS \"No information, %\"\nFROM clinic.message_topics WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY topic ORDER BY 2 DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Topic"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show messages of this topic",
+                    "url": "/d/clinic-bot/clinic-bot?var-topic=${__value.raw}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Frequent words",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT word AS \"Word\", ndoc AS \"Messages\"\nFROM ts_stat($q$SELECT to_tsvector('russian', question) FROM clinic.message_log\n  WHERE question IS NOT NULL AND $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%')$q$)\nWHERE length(word) > 2 ORDER BY ndoc DESC, word LIMIT 30"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "inspect": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "By hour, Moscow time",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT lpad(extract(hour FROM created_at AT TIME ZONE 'Europe/Moscow')::int::text, 2, '0') AS \"Hour\", count(*) AS \"Messages\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "showValue": "auto",
+        "orientation": "vertical",
+        "legend": {
+          "showLegend": false
+        },
+        "xField": "Hour"
+      }
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "By day of week",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT to_char(created_at AT TIME ZONE 'Europe/Moscow', 'ID Dy') AS \"Day\", count(*) AS \"Messages\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "showValue": "auto",
+        "orientation": "vertical",
+        "legend": {
+          "showLegend": false
+        },
+        "xField": "Day"
+      }
+    },
+    {
+      "id": 8,
       "type": "table",
       "title": "Messages",
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 28,
         "w": 24,
         "h": 12
       },
@@ -113,28 +425,29 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  chat_id AS \"Chat\", channel AS \"Channel\", question AS \"Question\", answer AS \"Answer\",\n  outcome AS \"Outcome\", round(response_ms / 1000.0, 1) AS \"Reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 500"
+          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  chat_id AS \"Chat\", channel AS \"Channel\", question AS \"Question\", answer AS \"Answer\",\n  outcome AS \"Outcome\", round(response_ms / 1000.0, 1) AS \"Reply, s\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') ORDER BY created_at DESC LIMIT 500"
         }
       ],
-      "options": {
-        "cellHeight": "sm"
-      },
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "filterable": true,
             "inspect": true
           }
         },
         "overrides": []
+      },
+      "options": {
+        "cellHeight": "sm"
       }
     },
     {
-      "id": 4,
+      "id": 9,
       "type": "table",
       "title": "No information: what the database lacks",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 40,
         "w": 24,
         "h": 8
       },
@@ -152,12 +465,13 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  question AS \"Question\", answer AS \"Answer\"\nFROM clinic.unanswered WHERE $__timeFilter(created_at) ORDER BY created_at DESC LIMIT 200"
+          "rawSql": "SELECT created_at AS \"Time\", coalesce('@' || username, '') AS \"Username\", first_name AS \"Name\",\n  question AS \"Question\", answer AS \"Answer\"\nFROM clinic.message_log WHERE outcome = 'ok' AND clinic.no_info(answer) AND $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%')\nORDER BY created_at DESC LIMIT 200"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "filterable": true,
             "inspect": true
           }
         },
@@ -165,12 +479,12 @@
       }
     },
     {
-      "id": 5,
+      "id": 10,
       "type": "table",
-      "title": "Users",
+      "title": "Identical questions",
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 48,
         "w": 24,
         "h": 8
       },
@@ -188,9 +502,55 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT chat_id AS \"Chat\", max(coalesce('@' || username, '')) AS \"Username\", max(first_name) AS \"Name\",\n  max(language) AS \"Lang\", count(*) AS \"Messages\", min(created_at) AS \"First\", max(created_at) AS \"Last\"\nFROM clinic.message_log WHERE $__timeFilter(created_at) GROUP BY chat_id ORDER BY \"Messages\" DESC"
+          "rawSql": "SELECT min(question) AS \"Question\", count(*) AS \"Times\", count(DISTINCT chat_id) AS \"Users\",\n  max(created_at) AS \"Last\"\nFROM clinic.message_log WHERE question IS NOT NULL AND $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%')\nGROUP BY lower(trim(regexp_replace(question, '[[:punct:][:space:]]+', ' ', 'g')))\nHAVING count(*) > 1 ORDER BY 2 DESC LIMIT 50"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "inspect": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Users",
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "clinic"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "clinic"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT chat_id AS \"Chat\", max(coalesce('@' || username, '')) AS \"Username\", max(first_name) AS \"Name\",\n  max(language) AS \"Lang\", count(*) AS \"Messages\", min(created_at) AS \"First\", max(created_at) AS \"Last\"\nFROM clinic.message_log WHERE $__timeFilter(created_at)\n  AND ('__all' IN ($outcome) OR outcome IN ($outcome))\n  AND ('__all' IN ($channel) OR channel IN ($channel))\n  AND ('__all' IN ($user) OR chat_id::text IN ($user))\n  AND ('__all' IN ($topic) OR id IN (SELECT id FROM clinic.message_topics WHERE topic IN ($topic)))\n  AND (${search:sqlstring} = '' OR question ILIKE '%' || ${search:sqlstring} || '%' OR answer ILIKE '%' || ${search:sqlstring} || '%') GROUP BY chat_id ORDER BY \"Messages\" DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "inspect": true
+          }
+        },
+        "overrides": []
+      }
     }
   ],
   "tags": [
