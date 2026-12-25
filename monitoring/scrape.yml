@@ -1,4 +1,5 @@
-# VictoriaMetrics scrape config. %{VAR} is replaced with the environment variable.
+# VictoriaMetrics scrape config. Percent-brace placeholders below are replaced with environment variables,
+# even in comments, so do not write one here.
 global:
   scrape_interval: 60s
 

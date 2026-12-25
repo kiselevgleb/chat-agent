@@ -136,7 +136,12 @@ Each service has a memory limit, so monitoring cannot take memory from the bots.
 
 The `Server health` dashboard shows all checks on a timeline, host load, ping, Wi-Fi signal and resources by container.
 
-**Alerts** go to `ALERT_CHAT_ID` through the bot from `TELEGRAM_BOT_TOKEN`: disk over 85%, memory over 90%, CPU over 85 °C, a failed check, a restarted container, bot errors and an average reply time over 60 s. A server that loses its network cannot send alerts; they arrive once it is back, and the timeline shows the gap.
+**Alerts**: disk over 85%, memory over 90%, CPU over 85 °C, a failed check, a restarted container, bot errors and an average reply time over 60 s. The rules come from `grafana/provisioning/alerting/rules.yml`. Where to send them is set once in Grafana, so the bot token stays out of `.env`:
+
+1. **Alerting → Contact points → Add contact point**: name `telegram`, integration Telegram, the bot token and the chat ID. Optionally, under Optional Telegram settings → Message: `{{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}🟢 resolved:{{ end }} {{ .Annotations.summary }}{{ "\n" }}{{ end }}`. Press **Test**, then **Save**.
+2. **Alerting → Notification policies → Default policy → Edit**: choose `telegram`.
+
+A server that loses its network cannot send alerts; they arrive once it is back, and the timeline shows the gap.
 
 Run monitoring in one stack per server. In the `.env` of the other stacks leave out `COMPOSE_PROFILES`, and put their webhook address into `EXTRA_PROBE_URL` of the monitoring stack.
 
