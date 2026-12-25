@@ -12,12 +12,12 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
-  # Router and the internet: shows Wi-Fi hangs and outages
+  # Router: shows Wi-Fi hangs
   - job_name: ping
     metrics_path: /probe
     params: {module: [icmp]}
     static_configs:
-      - targets: ["%{ROUTER_IP}", "1.1.1.1"]
+      - targets: ["%{ROUTER_IP}"]
     relabel_configs: &blackbox
       - source_labels: [__address__]
         target_label: __param_target
@@ -25,6 +25,14 @@ scrape_configs:
         target_label: instance
       - target_label: __address__
         replacement: blackbox:9115
+
+  # The internet, by TCP to public DNS servers: many networks block outgoing ping
+  - job_name: internet
+    metrics_path: /probe
+    params: {module: [tcp]}
+    static_configs:
+      - targets: ["1.1.1.1:53", "77.88.8.8:53"]
+    relabel_configs: *blackbox
 
   # Telegram API: needed to send replies
   - job_name: telegram

@@ -130,7 +130,7 @@ With `COMPOSE_PROFILES=monitoring` the stack also starts Grafana and a small mon
 | VictoriaMetrics | stores metrics for 14 days, scrapes every 60 s |
 | node-exporter | CPU, memory, disk, temperature, network and Wi-Fi signal of the server |
 | cAdvisor | CPU, memory and restarts of every container on the server |
-| blackbox | pings the router (`ROUTER_IP`) and 1.1.1.1, checks the Telegram API, the public webhook addresses and this stack's services |
+| blackbox | pings the router (`ROUTER_IP`), checks the internet by TCP to 1.1.1.1 and 77.88.8.8 (port 53), the Telegram API, the public webhook addresses and this stack's services |
 
 Each service has a memory limit, so monitoring cannot take memory from the bots. node-exporter uses the host network and listens on `172.17.0.1:9100`, the Docker bridge address, so it is not reachable from the local network.
 
