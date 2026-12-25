@@ -122,7 +122,7 @@
       ],
       "parameters": {
         "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
-        "text": "={{ $('Telegram Trigger').first().json.message.from?.language_code === 'ru' ? 'Дневной лимит демо исчерпан. Попробуйте, пожалуйста, завтра.' : 'The demo has reached its daily limit. Please try again tomorrow.' }}",
+        "text": "={{ $('Telegram Trigger').first().json.message.from?.language_code === 'ru' ? 'Дневной лимит сообщений исчерпан. Попробуйте, пожалуйста, завтра.' : 'The daily message limit has been reached. Please try again tomorrow.' }}",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"

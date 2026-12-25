@@ -145,6 +145,13 @@ A server that loses its network cannot send alerts; they arrive once it is back,
 
 Run monitoring in one stack per server. In the `.env` of the other stacks leave out `COMPOSE_PROFILES`, and put their webhook address into `EXTRA_PROBE_URL` of the monitoring stack.
 
+**A second bot in the same Grafana.** The `Bot` switch at the top of `Clinic bot` chooses the database. To add the other stack's bot:
+
+1. In its `.env`: `PG_BIND=172.17.0.1` (the Docker bridge address, not reachable from the network) and `CLINIC_VIEWER_PASSWORD`. Recreate its Postgres and apply `13_analytics.sql` and `14_topics.sql` to its database.
+2. In the monitoring stack's `.env`: `EXTRA_BOT_NAME`, `EXTRA_DB_HOST=host.docker.internal`, `EXTRA_DB_PORT` (its `PG_PORT`), `EXTRA_DB_NAME` and `EXTRA_DB_VIEWER_PASSWORD`. Recreate Grafana.
+
+The bot alerts then cover both bots. Set `BOT_NAME` to name the first one.
+
 ## Running several bots
 
 Each bot gets its own stack: n8n, Hermes, Postgres and secrets. Copy `.env.example` to `.env.<name>`, set a unique `COMPOSE_PROJECT_NAME`, `PG_PORT`, `N8N_PORT` and `GRAFANA_PORT`, and start a separate tunnel to that n8n port. Then add `--env-file .env.<name>` to every `docker compose` command:

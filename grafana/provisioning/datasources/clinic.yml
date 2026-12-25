@@ -1,7 +1,7 @@
-# Read-only connection to the clinic database (role clinic_viewer).
+# Read-only connections to the clinic databases (role clinic_viewer).
 apiVersion: 1
 datasources:
-  - name: Clinic
+  - name: ${BOT_NAME}
     uid: clinic
     type: grafana-postgresql-datasource
     url: postgres:5432
@@ -13,3 +13,16 @@ datasources:
       postgresVersion: 1600
     secureJsonData:
       password: ${CLINIC_VIEWER_PASSWORD}
+
+  # Second bot on the same server; unused while EXTRA_DB_HOST is not set
+  - name: ${EXTRA_BOT_NAME}
+    uid: clinic2
+    type: grafana-postgresql-datasource
+    url: ${EXTRA_DB_HOST}:${EXTRA_DB_PORT}
+    user: clinic_viewer
+    jsonData:
+      database: ${EXTRA_DB_NAME}
+      sslmode: disable
+      postgresVersion: 1600
+    secureJsonData:
+      password: ${EXTRA_DB_VIEWER_PASSWORD}

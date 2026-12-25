@@ -13,7 +13,8 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d
-    ports: ["127.0.0.1:${PG_PORT:-5432}:5432"]
+    # PG_BIND=172.17.0.1 lets Grafana of another stack on this server read the database; still closed to the network
+    ports: ["${PG_BIND:-127.0.0.1}:${PG_PORT:-5432}:5432"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -80,11 +81,19 @@ services:
       GF_DATE_FORMATS_DEFAULT_TIMEZONE: Europe/Moscow
       GRAFANA_DB: ${SCRAPER_DB:-clinic}
       CLINIC_VIEWER_PASSWORD: ${CLINIC_VIEWER_PASSWORD}
+      BOT_NAME: ${BOT_NAME:-Clinic}
+      # Optional second bot on the same server, read through its PG_BIND address
+      EXTRA_BOT_NAME: ${EXTRA_BOT_NAME:-Second bot}
+      EXTRA_DB_HOST: ${EXTRA_DB_HOST:-none}
+      EXTRA_DB_PORT: ${EXTRA_DB_PORT:-5432}
+      EXTRA_DB_NAME: ${EXTRA_DB_NAME:-clinic}
+      EXTRA_DB_VIEWER_PASSWORD: ${EXTRA_DB_VIEWER_PASSWORD:-none}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       postgres:
         condition: service_healthy

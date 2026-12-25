@@ -366,13 +366,13 @@
       "rules": [
         {
           "uid": "bot-errors",
-          "title": "Bot errors",
+          "title": "Bot errors: $BOT_NAME",
           "condition": "C",
           "for": "0s",
           "noDataState": "OK",
           "execErrState": "Error",
           "annotations": {
-            "summary": "The bot could not answer in the last 15 minutes (outcome error)"
+            "summary": "$BOT_NAME: The bot could not answer in the last 15 minutes (outcome error)"
           },
           "labels": {},
           "data": [
@@ -424,13 +424,13 @@
         },
         {
           "uid": "bot-slow",
-          "title": "Bot slow",
+          "title": "Bot slow: $BOT_NAME",
           "condition": "C",
           "for": "0s",
           "noDataState": "OK",
           "execErrState": "Error",
           "annotations": {
-            "summary": "Average reply time over the last 30 minutes is above 60 s"
+            "summary": "$BOT_NAME: Average reply time over the last 30 minutes is above 60 s"
           },
           "labels": {},
           "data": [
@@ -441,6 +441,130 @@
                 "to": 0
               },
               "datasourceUid": "clinic",
+              "model": {
+                "refId": "A",
+                "rawSql": "SELECT coalesce(avg(response_ms), 0) / 1000 AS seconds FROM clinic.message_log WHERE outcome = 'ok' AND created_at > now() - interval '30 minutes'",
+                "format": "table",
+                "rawQuery": true,
+                "editorMode": "code"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        60
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "orgId": 1,
+      "name": "bot2",
+      "folder": "Monitoring",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "bot-errors-2",
+          "title": "Bot errors: $EXTRA_BOT_NAME",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "OK",
+          "annotations": {
+            "summary": "$EXTRA_BOT_NAME: The bot could not answer in the last 15 minutes (outcome error)"
+          },
+          "labels": {},
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "clinic2",
+              "model": {
+                "refId": "A",
+                "rawSql": "SELECT count(*) AS errors FROM clinic.message_log WHERE outcome = 'error' AND created_at > now() - interval '15 minutes'",
+                "format": "table",
+                "rawQuery": true,
+                "editorMode": "code"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "uid": "bot-slow-2",
+          "title": "Bot slow: $EXTRA_BOT_NAME",
+          "condition": "C",
+          "for": "0s",
+          "noDataState": "OK",
+          "execErrState": "OK",
+          "annotations": {
+            "summary": "$EXTRA_BOT_NAME: Average reply time over the last 30 minutes is above 60 s"
+          },
+          "labels": {},
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "clinic2",
               "model": {
                 "refId": "A",
                 "rawSql": "SELECT coalesce(avg(response_ms), 0) / 1000 AS seconds FROM clinic.message_log WHERE outcome = 'ok' AND created_at > now() - interval '30 minutes'",

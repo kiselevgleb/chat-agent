@@ -3,7 +3,7 @@
   "title": "Clinic bot",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "editable": true,
   "refresh": "1m",
   "time": {
@@ -13,12 +13,24 @@
   "templating": {
     "list": [
       {
+        "name": "bot",
+        "label": "Bot",
+        "type": "datasource",
+        "query": "grafana-postgresql-datasource",
+        "current": {
+          "text": "Clinic",
+          "value": "clinic"
+        },
+        "hide": 0,
+        "refresh": 1
+      },
+      {
         "name": "topic",
         "label": "Topic",
         "type": "query",
         "datasource": {
           "type": "grafana-postgresql-datasource",
-          "uid": "clinic"
+          "uid": "${bot}"
         },
         "query": "SELECT topic FROM clinic.question_topics UNION SELECT 'other'",
         "definition": "SELECT topic FROM clinic.question_topics UNION SELECT 'other'",
@@ -42,7 +54,7 @@
         "type": "query",
         "datasource": {
           "type": "grafana-postgresql-datasource",
-          "uid": "clinic"
+          "uid": "${bot}"
         },
         "query": "SELECT DISTINCT outcome FROM clinic.message_log",
         "definition": "SELECT DISTINCT outcome FROM clinic.message_log",
@@ -84,7 +96,7 @@
         "type": "query",
         "datasource": {
           "type": "grafana-postgresql-datasource",
-          "uid": "clinic"
+          "uid": "${bot}"
         },
         "query": "SELECT max(coalesce('@' || username, first_name, chat_id::text)) AS __text, chat_id::text AS __value FROM clinic.message_log GROUP BY chat_id ORDER BY 1",
         "definition": "SELECT max(coalesce('@' || username, first_name, chat_id::text)) AS __text, chat_id::text AS __value FROM clinic.message_log GROUP BY chat_id ORDER BY 1",
@@ -127,14 +139,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -167,14 +179,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "time_series",
           "rawQuery": true,
@@ -205,14 +217,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -250,14 +262,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -304,14 +316,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -341,14 +353,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -377,14 +389,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -413,14 +425,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -453,14 +465,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -490,14 +502,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
@@ -527,14 +539,14 @@
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
-        "uid": "clinic"
+        "uid": "${bot}"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
             "type": "grafana-postgresql-datasource",
-            "uid": "clinic"
+            "uid": "${bot}"
           },
           "format": "table",
           "rawQuery": true,
