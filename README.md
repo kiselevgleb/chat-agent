@@ -121,6 +121,25 @@ docker compose exec -T postgres psql -U clinic -d clinic -v ON_ERROR_STOP=1 -f /
 docker compose up -d grafana
 ```
 
+## Monitoring
+
+With `COMPOSE_PROFILES=monitoring` the stack also starts Grafana and a small monitoring set:
+
+| Service | Collects |
+|---|---|
+| VictoriaMetrics | stores metrics for 14 days, scrapes every 60 s |
+| node-exporter | CPU, memory, disk, temperature, network and Wi-Fi signal of the server |
+| cAdvisor | CPU, memory and restarts of every container on the server |
+| blackbox | pings the router (`ROUTER_IP`) and 1.1.1.1, checks the Telegram API, the public webhook addresses and this stack's services |
+
+Each service has a memory limit, so monitoring cannot take memory from the bots. node-exporter uses the host network and listens on `172.17.0.1:9100`, the Docker bridge address, so it is not reachable from the local network.
+
+The `Server health` dashboard shows all checks on a timeline, host load, ping, Wi-Fi signal and resources by container.
+
+**Alerts** go to `ALERT_CHAT_ID` through the bot from `TELEGRAM_BOT_TOKEN`: disk over 85%, memory over 90%, CPU over 85 °C, a failed check, a restarted container, bot errors and an average reply time over 60 s. A server that loses its network cannot send alerts; they arrive once it is back, and the timeline shows the gap.
+
+Run monitoring in one stack per server. In the `.env` of the other stacks leave out `COMPOSE_PROFILES`, and put their webhook address into `EXTRA_PROBE_URL` of the monitoring stack.
+
 ## Running several bots
 
 Each bot gets its own stack: n8n, Hermes, Postgres and secrets. Copy `.env.example` to `.env.<name>`, set a unique `COMPOSE_PROJECT_NAME`, `PG_PORT`, `N8N_PORT` and `GRAFANA_PORT`, and start a separate tunnel to that n8n port. Then add `--env-file .env.<name>` to every `docker compose` command:

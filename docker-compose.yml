@@ -66,8 +66,10 @@ services:
       postgres:
         condition: service_healthy
 
+  # Grafana and monitoring start only with COMPOSE_PROFILES=monitoring: run them in one stack per server.
   grafana:
     image: grafana/grafana-oss:12.0.0
+    profiles: [monitoring]
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
@@ -78,6 +80,8 @@ services:
       GF_DATE_FORMATS_DEFAULT_TIMEZONE: Europe/Moscow
       GRAFANA_DB: ${SCRAPER_DB:-clinic}
       CLINIC_VIEWER_PASSWORD: ${CLINIC_VIEWER_PASSWORD}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      ALERT_CHAT_ID: ${ALERT_CHAT_ID:-0}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -87,8 +91,86 @@ services:
       postgres:
         condition: service_healthy
 
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.102.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=14d
+      - -promscrape.config=/etc/vm/scrape.yml
+      - -memory.allowedBytes=120MB
+    environment:
+      ROUTER_IP: ${ROUTER_IP:-192.168.1.1}
+      PUBLIC_URL: ${PUBLIC_URL}
+      EXTRA_PROBE_URL: ${EXTRA_PROBE_URL:-${PUBLIC_URL}}
+    volumes:
+      - vm_data:/storage
+      - ./monitoring/scrape.yml:/etc/vm/scrape.yml:ro
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 200m
+
+  # Host network to see the real network interfaces and Wi-Fi; listens only on the Docker bridge address.
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.8.2
+    profiles: [monitoring]
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=172.17.0.1:9100
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.diskstats
+      - --collector.netdev
+      - --collector.netdev.device-exclude=^(lo|veth.*|br-.*|docker.*)$$
+      - --collector.loadavg
+      - --collector.hwmon
+      - --collector.thermal_zone
+      - --collector.uname
+      - --collector.time
+      - --collector.stat
+      - --collector.wifi
+    volumes:
+      - /:/host:ro,rslave
+    mem_limit: 60m
+
+  blackbox:
+    image: quay.io/prometheus/blackbox-exporter:v0.25.0
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./monitoring/blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    sysctls:
+      net.ipv4.ping_group_range: "0 2147483647"
+    mem_limit: 50m
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=60s
+      - --store_container_labels=false
+      - --enable_metrics=cpu,memory,network,oom_event
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    devices: ["/dev/kmsg"]
+    mem_limit: 150m
+
 volumes:
   pg_data:
   n8n_data:
   hermes_data:
   grafana_data:
+  vm_data:

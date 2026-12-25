@@ -1,0 +1,9 @@
+# Host and container metrics (VictoriaMetrics speaks the Prometheus API).
+apiVersion: 1
+datasources:
+  - name: Metrics
+    uid: victoria
+    type: prometheus
+    url: http://victoriametrics:8428
+    jsonData:
+      timeInterval: 60s
